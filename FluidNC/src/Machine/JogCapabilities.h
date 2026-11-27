@@ -33,7 +33,7 @@ namespace Machine {
     inline void reportFwJogCapabilities(ChannelLike& channel, const char* build_info = nullptr, bool thc_manual = false,
                                         bool fw_jog = true) {
         const char* jog = fw_jog ? "FWJOG=1" : "";
-        const char* thc = thc_manual ? "THCMAN=1" : "";
+        const char* thc = thc_manual ? "THCMAN=1,THCSPEED=1" : "";
         char line[112];
         if (build_info == nullptr || *build_info == '\0') {
             snprintf(line, sizeof(line), "[CAP:%s%s%s]", jog, fw_jog && thc_manual ? "," : "", thc);
@@ -50,8 +50,9 @@ namespace Machine {
             ver[n++] = c;
         }
         ver[n] = '\0';
-        snprintf(line, sizeof(line), "[CAP:%s%sVER=%s%s%s]", jog, fw_jog ? "," : "",
-                 ver, thc_manual ? "," : "", thc);
+        // An explicit zero identifies this protocol on a board with no active THC timers.
+        snprintf(line, sizeof(line), "[CAP:%s%sVER=%s,%s]", jog, fw_jog ? "," : "",
+                 ver, thc_manual ? thc : "THCSPEED=0");
         channel.sendLine(MsgLevelNone, line);
     }
 }

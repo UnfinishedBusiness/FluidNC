@@ -165,6 +165,20 @@ is seamless; the operator clicks back to auto when done.
 > dive into or climb off the plate. Manual comp requires the same direct-GPIO `timed` Z step
 > engine as THC itself (see *Z motion injection* below).
 
+### Live Manual Comp speed
+
+Firmware with a ready timed THC engine advertises `THCSPEED=1` in the existing `[CAP:…]` report. After a flash with the default configuration, a versioned report with `THCSPEED=0` means the protocol is present and the THC engine needs configuration. Only `THCSPEED=1` enables transmission.
+A sender can then write one raw frame starting with `0xAD` followed by 24 bits, most significant
+first. `0xAE` represents zero and `0xAF` represents one. The unsigned value is the absolute manual
+rate in hundredths of mm/min. The controller accepts positive rates and limits the applied rate
+to the configured AVTHC Max Z rate and the step-timer ceiling.
+
+Ordinary serial data and other realtime commands abort a partial frame. Stop, reset and hold
+commands retain their own handlers. A rate frame changes speed independently of the motion lease
+and does not enter a new THC mode. It produces no acknowledgment. The next status report includes
+`|TMS:<applied mm/min>`. On restart the controller uses `manual_comp_rate_mm_min` from YAML until
+a sender reapplies a live setting.
+
 ## Status reporting
 
 The existing `FS` feed field reports the executing segment's timer-derived path

@@ -4,6 +4,7 @@
 #include "Channel.h"
 #include "Report.h"                 // report_gcode_modes
 #include "Machine/MachineConfig.h"  // config
+#include "Machine/THC.h"
 #include "RealtimeCmd.h"            // execute_realtime_command
 #include "Limit.h"
 #include "Logging.h"
@@ -33,6 +34,7 @@ void Channel::resume() {
 }
 
 void Channel::flushRx() {
+    _manualCompRateFrame.reset();
     _linelen   = 0;
     _lastWasCR = false;
     while (_queue.size()) {
@@ -163,23 +165,33 @@ void Channel::handleRealtimeCharacter(uint8_t ch) {
     uint32_t cmd = 0;
 
     if ((ch & 0xf8) == 0xf8) {
+        _manualCompRateFrame.reset();
         // 0xf8-0xff are not valid UTF-8 byte but can appear under some
         // glitch conditions.
         return;
     }
     int res = _utf8.decode(ch, cmd);
     if (res == -1) {
+        _manualCompRateFrame.reset();
         // This can be caused by line noise on an unpowered pendant
         log_debug("UTF8 decoding error " << to_hex(ch) << " " << to_hex(cmd));
         _active = false;
         return;
     }
     if (res == 0) {
+        _manualCompRateFrame.reset();
         return;
     }
     // Otherwise res==1 and we have decoded a sequence so proceed
 
     _active = true;
+    uint32_t rate = 0;
+    if (_manualCompRateFrame.consume(cmd, rate)) {
+        if (rate && config && config->_thc) {
+            config->_thc->setManualCompRate(rate * 0.01f);
+        }
+        return;
+    }
     if (cmd == PinACK) {
         _ackwait = 0;
         return;
@@ -209,6 +221,7 @@ void Channel::push(uint8_t byte) {
     if (is_realtime_command(byte)) {
         handleRealtimeCharacter(byte);
     } else {
+        _manualCompRateFrame.reset();
         _queue.push(byte);
     }
 }
@@ -256,6 +269,7 @@ Error Channel::pollLine(char* line) {
             handleRealtimeCharacter((uint8_t)ch);
             continue;
         }
+        _manualCompRateFrame.reset();
         if (!line) {
             _queue.push(ch);
             continue;

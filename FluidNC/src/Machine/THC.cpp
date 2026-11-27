@@ -9,6 +9,7 @@
 #include "../State.h"
 #include "../Logging.h"     // LogStream, log_*
 
+#include <algorithm>
 #include <cmath>
 
 #ifdef __FLUIDNC
@@ -70,10 +71,9 @@ namespace Machine {
         if (_max_rate_hz > (float)StepTimerHz) {
             _max_rate_hz = (float)StepTimerHz;
         }
-        _manual_rate_hz = (_manual_comp_rate_mm_min / 60.0f) * zStepsPerMm;
-        if (_manual_rate_hz > (float)StepTimerHz) {
-            _manual_rate_hz = (float)StepTimerHz;
-        }
+        _manual_steps_per_mm = zStepsPerMm;
+        _manual_rate_limit_mm_min = _max_z_rate_mm_min;
+        _manual_rate_hz.store(std::min((_manual_comp_rate_mm_min / 60.0f) * zStepsPerMm, float(StepTimerHz)));
         _target_volts.store(_default_target);
 
         log_info("THC: arc_voltage_pin:" << _arc_voltage_pin.name() << " arc_ok_pin:" << _arc_ok_pin.name()
@@ -110,10 +110,17 @@ namespace Machine {
 
     bool THC::manualLeaseSupported() const {
 #ifdef __FLUIDNC
-        return _service_timer && _step_timer && _manual_rate_hz > 0.0f;
+        return _service_timer && _step_timer && _manual_rate_hz.load() > 0.0f;
 #else
         return false;
 #endif
+    }
+
+    void THC::setManualCompRate(float mmMin) {
+        if (!manualLeaseSupported() || !std::isfinite(mmMin) || mmMin <= 0.0f ||
+            !std::isfinite(_manual_rate_limit_mm_min) || _manual_rate_limit_mm_min <= 0.0f) return;
+        const float bounded = std::min(mmMin, _manual_rate_limit_mm_min);
+        _manual_rate_hz.store(std::min(bounded / 60.0f * _manual_steps_per_mm, float(StepTimerHz)));
     }
 
     void THC::manualLeaseStart(int direction) {
@@ -222,7 +229,7 @@ namespace Machine {
         if (manual != 0) {
             int mdir = _invert_z ? -manual : manual;
             _step_dir.store(mdir);
-            _step_rate_hz.store(_manual_rate_hz);
+            _step_rate_hz.store(_manual_rate_hz.load());
             _active.store(false);  // manual move, not an automatic correction
             return;
         }
@@ -306,6 +313,9 @@ namespace Machine {
             << (_active.load() ? 1 : 0) << "," << setprecision(1) << eff.target_volts << "," << (eff.armed ? 1 : 0)
             << "," << _ovr_mode.load() << "," << setprecision(1) << _peak_volts.load() << "," << _last_peck_result.load()
             << "," << _last_peck_latency_ms.load();
+        if (manualLeaseSupported()) {
+            msg << "|TMS:" << setprecision(2) << (_manual_rate_hz.load() / _manual_steps_per_mm * 60.0f);
+        }
     }
 
 #ifdef __FLUIDNC

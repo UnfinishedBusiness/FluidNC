@@ -142,52 +142,54 @@ void report_error_message(Message message) {  // ok to send to all channels
 // Welcome message
 void report_init_message(Channel& channel) {
     log_string(channel, "");  // Empty line for spacer
-    LogStream   msg(channel, "");
-    const char* p = start_message->get();
-    char        c;
-    while ((c = *p++) != '\0') {
-        if (c == '\\') {
-            switch ((c = *p++)) {
-                case '\0':
-                    --p;  // Unconsume the null character
-                    break;
-                case 'H':
-                    msg << "'$' for help";
-                    break;
-                case 'B':
-                    msg << git_info;
-                    break;
-                case 'V':
-                    msg << grbl_version;
-                    break;
-                case 'X':
-                    msg << MCU << "-" << VARIANT;
-                    break;
-                case 'R': {
-                    const char* delim     = "";
-                    bool        have_name = false;
-                    for (auto const& module : Modules()) {
-                        if (module->is_radio()) {
-                            have_name = true;
-                            msg << delim;
-                            delim = "+";
-                            msg << module->name();
+    {
+        LogStream   msg(channel, "");
+        const char* p = start_message->get();
+        char        c;
+        while ((c = *p++) != '\0') {
+            if (c == '\\') {
+                switch ((c = *p++)) {
+                    case '\0':
+                        --p;  // Unconsume the null character
+                        break;
+                    case 'H':
+                        msg << "'$' for help";
+                        break;
+                    case 'B':
+                        msg << git_info;
+                        break;
+                    case 'V':
+                        msg << grbl_version;
+                        break;
+                    case 'X':
+                        msg << MCU << "-" << VARIANT;
+                        break;
+                    case 'R': {
+                        const char* delim     = "";
+                        bool        have_name = false;
+                        for (auto const& module : Modules()) {
+                            if (module->is_radio()) {
+                                have_name = true;
+                                msg << delim;
+                                delim = "+";
+                                msg << module->name();
+                            }
                         }
-                    }
-                    if (!have_name) {
-                        msg << "noradio";
-                    }
-                } break;
-                default:
-                    msg << c;
-                    break;
+                        if (!have_name) {
+                            msg << "noradio";
+                        }
+                    } break;
+                    default:
+                        msg << c;
+                        break;
+                }
+            } else {
+                msg << c;
             }
-        } else {
-            msg << c;
         }
     }
-    // When msg goes out of scope, the destructor will send the line
 
+    // Announce capabilities after the welcome, which invalidates senders' pre-reset capabilities.
     // Include the boot-time capability line for senders that connect before startup completes.
     Machine::reportFwJogCapabilities(channel, git_info, config && config->_thc && config->_thc->manualLeaseSupported(),
                                      Machine::HasFwJog);

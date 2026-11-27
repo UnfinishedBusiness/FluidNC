@@ -24,6 +24,7 @@
 
 #include "Pins/PinAttributes.h"
 #include "Machine/EventPin.h"
+#include "Machine/ManualCompRateFrame.h"
 
 #include <Stream.h>
 #include <freertos/FreeRTOS.h>  // TickType_T
@@ -91,6 +92,7 @@ protected:
     std::map<int, InputPin*> _pins;
 
     UTF8 _utf8;
+    Machine::ManualCompRateFrame _manualCompRateFrame;
 
     bool _ended   = false;
     bool _percent = false;

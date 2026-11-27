@@ -157,6 +157,7 @@ namespace Machine {
         void manualCompStop() { _manual_lease.stop(); _manual_dir.store(0); }
 
         bool manualLeaseSupported() const;
+        void setManualCompRate(float mmMin);
         void manualLeaseStart(int direction);
         void manualLeaseRenew();
         void ovrCaptureArc();
@@ -215,7 +216,9 @@ namespace Machine {
         float    _step_phase = 0.0f;              // phase accumulator for pacing
 
         float    _max_rate_hz = 0.0f;             // derived from _max_z_rate_mm_min and Z steps/mm
-        float    _manual_rate_hz = 0.0f;          // derived from _manual_comp_rate_mm_min and Z steps/mm
+        std::atomic<float> _manual_rate_hz { 0.0f };
+        float _manual_steps_per_mm = 0.0f;
+        float _manual_rate_limit_mm_min = 0.0f;
 
 #ifdef __FLUIDNC
         static void serviceTimerCb(void* arg);

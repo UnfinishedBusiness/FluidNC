@@ -41,7 +41,9 @@ TEST(JogCapabilities, AppendsSanitizedBuildIdentity) {
     CapturingChannel out;
     Machine::reportFwJogCapabilities(out, "v4.x.x (Firmware4.x-330cad03)");
     EXPECT_EQ(out.level, MsgLevelNone);
-    EXPECT_EQ(out.line, "[CAP:FWJOG=1,VER=v4.x.x(Firmware4.x-330cad03)]");
+    EXPECT_EQ(out.line, "[CAP:FWJOG=1,VER=v4.x.x(Firmware4.x-330cad03),THCSPEED=0]");
+    Machine::reportFwJogCapabilities(out, "test", true, false);
+    EXPECT_EQ(out.line, "[CAP:VER=test,THCMAN=1,THCSPEED=1]");
 
     // Null/empty build info keeps the exact legacy contract line.
     CapturingChannel legacy;

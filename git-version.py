@@ -1,3 +1,4 @@
+import hashlib
 import subprocess
 import filecmp, tempfile, shutil, os
 
@@ -38,15 +39,17 @@ else:
             .strip()
             .decode("utf-8")
         )
-        modified = (
-            subprocess.check_output(["git", "status", "-uno", "-s"])
-            .strip()
-            .decode("utf-8")
-        )
-        if modified:
-            dirty = "-dirty"
-        else:
-            dirty = ""
+        # A development image can share HEAD with the last release. Give its
+        # actual uncommitted sources an identity the flasher can display.
+        changes = subprocess.check_output(["git", "diff", "--no-ext-diff", "--binary", "HEAD"])
+        added = subprocess.check_output(["git", "ls-files", "--others", "--exclude-standard", "-z"])
+        dirty = ""
+        if changes or added:
+            digest = hashlib.sha256(changes)
+            for name in filter(None, added.split(b"\0")):
+                digest.update(name + b"\0")
+                digest.update(subprocess.check_output(["git", "hash-object", "--", os.fsdecode(name)]))
+            dirty = "-dirty-" + digest.hexdigest()[:10]
         rev = " (%s-%s%s)" % (branchname, revision, dirty)
 
     try:
